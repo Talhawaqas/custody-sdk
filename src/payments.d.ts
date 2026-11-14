@@ -84,8 +84,28 @@ export interface EgressUnlockStatusParams extends ApiBaseUrlParams {
   email?: string;
 }
 
+/** This month's included retrieval: up to the customer's stored volume. */
+export interface EgressAllowance {
+  month: string;
+  storedBytes: number;
+  usedBytes: number;
+  remainingBytes: number;
+}
+
 export interface EgressUnlockStatusResult {
   unlocked: boolean;
+  allowance?: EgressAllowance;
+}
+
+export interface ClaimIncludedRetrievalParams extends ApiBaseUrlParams {
+  fileHash: string;
+}
+
+export interface ClaimIncludedRetrievalResult {
+  unlocked: boolean;
+  included: boolean;
+  reason?: "not_your_file" | "allowance_used";
+  allowance: EgressAllowance;
 }
 
 export function startCorporateReserveCheckout(params: StartCorporateReserveCheckoutParams): Promise<CheckoutResult>;
@@ -96,6 +116,7 @@ export function whoAmI(params?: ApiBaseUrlParams): Promise<WhoAmIResult>;
 export function getCorporatePlanStatus(params?: CorporatePlanStatusParams): Promise<CorporatePlanStatusResult>;
 export function getPaygAssets(params?: CorporatePlanStatusParams): Promise<PaygAssetsResult>;
 export function getEgressUnlockStatus(params: EgressUnlockStatusParams): Promise<EgressUnlockStatusResult>;
+export function claimIncludedRetrieval(params: ClaimIncludedRetrievalParams): Promise<ClaimIncludedRetrievalResult>;
 
 export interface PaymentsAPI {
   startCorporateReserveCheckout: typeof startCorporateReserveCheckout;
@@ -106,6 +127,7 @@ export interface PaymentsAPI {
   getCorporatePlanStatus: typeof getCorporatePlanStatus;
   getPaygAssets: typeof getPaygAssets;
   getEgressUnlockStatus: typeof getEgressUnlockStatus;
+  claimIncludedRetrieval: typeof claimIncludedRetrieval;
 }
 
 export const Payments: PaymentsAPI;

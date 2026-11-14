@@ -191,7 +191,9 @@ const { email } = await InayaKernel.Payments.whoAmI();
 await InayaKernel.Payments.whoAmI({ apiBaseUrl: "https://inayanetwork.com" });
 ```
 
-**Full method list:** `startCorporateReserveCheckout`, `startPaygCheckout`, `startEgressCheckout`, `resolveCheckoutSession`, `whoAmI`, `getCorporatePlanStatus`, `getPaygAssets`, `getEgressUnlockStatus`.
+**Full method list:** `startCorporateReserveCheckout`, `startPaygCheckout`, `startEgressCheckout`, `resolveCheckoutSession`, `whoAmI`, `getCorporatePlanStatus`, `getPaygAssets`, `getEgressUnlockStatus`, `claimIncludedRetrieval`.
+
+**Included retrieval.** Retrieval up to a card customer's stored volume is included every month. Before a download, call `getEgressUnlockStatus` (already paid for this file?) and, if not, `claimIncludedRetrieval` (counts this download against the month's allowance). Only when that returns `unlocked: false` does the customer need `startEgressCheckout`.
 
 ## 9. The Metadata Client — Rename/Move/Delete, Virtual Folders, Sharing
 
@@ -302,7 +304,7 @@ npx tsc --noEmit --strict your-file.ts
 
 ## 13. Known Limitations — Read Before Reporting a Bug
 
-1. **Egress has no on-chain enforcement.** Retrieval (`assets()`) is a public read; nothing in the deployed contract gates it. The `Payments.getEgressUnlockStatus`/`startEgressCheckout` pair is an *application-level* gate for card customers only — bypassable by anyone who already knows a `fileHash` and queries the chain/IPFS directly. Wallet-connected users currently have no egress gate of any kind.
+1. **Egress has no on-chain enforcement.** Retrieval (`assets()`) is a public read; nothing in the deployed contract gates it. The `Payments.getEgressUnlockStatus`/`claimIncludedRetrieval`/`startEgressCheckout` set is an *application-level* gate for card customers only — bypassable by anyone who already knows a `fileHash` and queries the chain/IPFS directly. Wallet-connected users currently have no egress gate of any kind.
 2. **`InayaNetwork` (a second registry contract) is deployed but unused.** All reads/writes in this SDK go through `InayaCustody` exclusively — don't assume `INAYA_ADDRESSES.network` is part of the active data path.
 3. **(Fixed 2026-08-01) The Payments module assumes you've already deployed the backend routes.** Installing this npm package alone does not give you working payments. This entry used to point at a `backend-demo/` folder that never actually existed anywhere in this repo — a dangling reference nobody had caught. Replaced with a real reference implementation: see `examples/nextjs-payments-api-routes.js` for what needs deploying alongside it.
 4. **Webhook idempotency is not implemented** on the reference backend. A Stripe retry could theoretically re-run an on-chain settlement twice for the same payment — worth adding before any real (non-testnet) usage.

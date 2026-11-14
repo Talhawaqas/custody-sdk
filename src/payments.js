@@ -80,8 +80,11 @@ export async function startPaygCheckout({ filename, sizeBytes, cidAlpha, cidBeta
 
 /**
  * Starts an egress-unlock card checkout for a file the customer wants to
- * retrieve. Once paid, the customer is "unlocked" for that specific file —
- * check with getEgressUnlockStatus() before prompting for a passkey.
+ * retrieve. Only needed once the customer's included monthly retrieval is
+ * used up: retrieval up to their stored volume is included each month, so
+ * call claimIncludedRetrieval() first and come here only if it returns
+ * unlocked: false. Once paid, the customer is "unlocked" for that specific
+ * file — check with getEgressUnlockStatus() before prompting for a passkey.
  */
 export async function startEgressCheckout({ fileHash, filename, sizeBytes, apiBaseUrl = "" }) {
   if (!fileHash || !filename || !sizeBytes) {
@@ -122,11 +125,28 @@ export async function getPaygAssets({ email, apiBaseUrl = "" } = {}) {
   return getJSON(`${apiBaseUrl}/api/payg-assets${qs}`);
 }
 
-/** Checks whether egress has already been paid for a given file. email is optional if the identifying cookie is already set. */
+/**
+ * Checks whether egress has already been paid for a given file, and reports
+ * this month's included-retrieval allowance ({ unlocked, allowance: { month,
+ * storedBytes, usedBytes, remainingBytes } }). Read-only. email is optional if
+ * the identifying cookie is already set.
+ */
 export async function getEgressUnlockStatus({ fileHash, email, apiBaseUrl = "" }) {
   if (!fileHash) throw new InayaValidationError("getEgressUnlockStatus: fileHash is required.");
   const emailPart = email ? `&email=${encodeURIComponent(email)}` : "";
   return getJSON(`${apiBaseUrl}/api/egress-unlock-status?fileHash=${encodeURIComponent(fileHash)}${emailPart}`);
+}
+
+/**
+ * Counts one retrieval of a file against the customer's included monthly
+ * allowance (retrieval up to their stored volume is included each month).
+ * Returns { unlocked, included, reason?, allowance }. If unlocked is false
+ * the allowance is used up — send the customer to startEgressCheckout().
+ * Identity comes from the cookie resolveCheckoutSession() set.
+ */
+export async function claimIncludedRetrieval({ fileHash, apiBaseUrl = "" }) {
+  if (!fileHash) throw new InayaValidationError("claimIncludedRetrieval: fileHash is required.");
+  return postJSON(`${apiBaseUrl}/api/egress-unlock-status`, { fileHash });
 }
 
 export const Payments = {
@@ -138,4 +158,5 @@ export const Payments = {
   getCorporatePlanStatus,
   getPaygAssets,
   getEgressUnlockStatus,
+  claimIncludedRetrieval,
 };
