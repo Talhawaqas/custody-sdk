@@ -48,3 +48,8 @@ release entry.
 - git-tree-hash: `e0c6e8a72f30b4144bc4518a189d672600ba33e9`
 - npm-tarball-sha256: `18ff9bbcc0d5b0df4f72c81173a4b39fec620c92ee7bf03557475fd73248c1b5`
 - ipfs-cid: (pinning failed for this release -- see the workflow run's "Pin release to IPFS" step; git-tree/npm-tarball hashes above are unaffected and remain the primary verification path)
+
+## v1.0.18-beta (2026-12-08)
+- git-tree-hash: `60387da4ef1fefecc78c30e3bc61e3163533597d`
+- npm-tarball-sha256: `b82fdabb23554b92ec67b4a0951cde29c5d0b80669e712cebe82c7e9ac8fd38c`
+- ipfs-cid: (pinning failed for this release -- see the workflow run's "Pin release to IPFS" step; git-tree/npm-tarball hashes above are unaffected and remain the primary verification path)
