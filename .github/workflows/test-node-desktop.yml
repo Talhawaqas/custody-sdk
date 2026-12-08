@@ -1,0 +1,42 @@
+# Opens the packaged "Inaya Node" desktop app on a real Mac and on Windows and clicks through it
+# (apps/node-desktop/test/e2e.cjs): wallet setup, live blockchain read, key backup, lock/unlock.
+# Screenshots are kept as an artifact. Runs when the app changes, and by hand.
+name: Test node desktop app (Mac + Windows)
+on:
+  push:
+    branches: [main-8783hm]
+    paths: ["apps/node-desktop/**", ".github/workflows/test-node-desktop.yml"]
+  workflow_dispatch:
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: apps/node-desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/node-desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Package the app (no installer)
+        run: npx electron-builder --dir --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - name: Click through the packaged app
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then EXE=$(ls -d dist/mac*/"Inaya Node.app")/Contents/MacOS/"Inaya Node"; else EXE="dist/win-unpacked/Inaya Node.exe"; fi
+          echo "Testing: $EXE"
+          node test/e2e.cjs "$EXE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: node-desktop-e2e-${{ matrix.os }}
+          path: apps/node-desktop/e2e-shots/
