@@ -12,6 +12,10 @@ also update this file, so every released version has a real entry.
 
 ## [Unreleased]
 
+## [1.0.18-beta] - 2026-12-09
+
+Same code as 1.0.17-beta, which npm refused because the trusted-publisher link was not set up yet.
+
 ## [1.0.17-beta] - 2026-12-09
 
 Same code as 1.0.16-beta, which was tagged on the wrong commit and never reached npm. Release
