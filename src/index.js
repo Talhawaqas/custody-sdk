@@ -20,7 +20,7 @@
 // ============================================================
 
 import { ethers } from "ethers";
-import { generateSecureSalt, deriveVaultKey, disperseAndSlice, reconstructAndDecrypt } from "./crypto.js";
+import { generateSecureSalt, deriveVaultKey, disperseAndSlice, reconstructAndDecrypt, PBKDF2_STRONG_ITERATIONS } from "./crypto.js";
 import { createPasskeyBackup, restorePasskeyBackup, isPasskeyBackupEnvelope, PASSKEY_BACKUP_VERSION } from "./passkeyBackup.js";
 import { INAYA_CUSTODY_ABI, INAYA_TOKEN_ABI, INAYA_STAKING_ABI, INAYA_ADDRESSES } from "./contracts.js";
 import { withRetry, InayaEventEmitter } from "./utils.js";
@@ -344,6 +344,7 @@ export const InayaKernel = {
   deriveVaultKey,
   disperseAndSlice,
   reconstructAndDecrypt,
+  PBKDF2_STRONG_ITERATIONS,
   createPasskeyBackup,
   restorePasskeyBackup,
   isPasskeyBackupEnvelope,

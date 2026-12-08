@@ -26,6 +26,7 @@ import { hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 import { InayaValidationError } from "./errors.js";
 
 const PBKDF2_ITERATIONS = 100000;
+export const PBKDF2_STRONG_ITERATIONS = 600000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const AES_KEY_BYTES = 32; // 256-bit
@@ -133,8 +134,14 @@ export async function reconstructAndDecrypt({ shardAlpha, shardBeta, passkey }) 
   const iv = combined.slice(SALT_BYTES, SALT_BYTES + IV_BYTES);
   const encrypted = combined.slice(SALT_BYTES + IV_BYTES);
 
-  const key = pbkdf2(sha256, passkey, salt, { c: PBKDF2_ITERATIONS, dkLen: AES_KEY_BYTES });
-  const decrypted = gcm(key, iv).decrypt(encrypted);
+  // This format has no field for the round count. Files so far use 100,000; writers may move to
+  // PBKDF2_STRONG_ITERATIONS (600,000, Inaya Security Review 8 Dec 2026) by passing `iterations` to
+  // deriveVaultKey(), and those open on the second try. A wrong passkey fails both.
+  let decrypted; let lastErr;
+  for (const c of [PBKDF2_ITERATIONS, PBKDF2_STRONG_ITERATIONS]) {
+    try { decrypted = gcm(pbkdf2(sha256, passkey, salt, { c, dkLen: AES_KEY_BYTES }), iv).decrypt(encrypted); break; } catch (err) { lastErr = err; }
+  }
+  if (!decrypted) throw lastErr;
   const dataUrl = new TextDecoder().decode(decrypted);
   return dataUrl; // data: URL — same shape the dApp already renders/downloads from
 }

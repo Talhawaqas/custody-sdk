@@ -71,6 +71,7 @@ export function disperseAndSlice(params: DisperseAndSliceParams): Promise<Disper
 
 /** Reassembles Shard Alpha + Shard Beta and decrypts back to the original data: URL, using only the passkey. */
 export function reconstructAndDecrypt(params: ReconstructAndDecryptParams): Promise<string>;
+export const PBKDF2_STRONG_ITERATIONS: 600000;
 
 /** Deterministically derives an X25519 keypair from a wallet signature (see Metadata's
  *  fixed-message signing for how the signature itself is obtained) — the same wallet signing

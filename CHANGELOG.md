@@ -16,6 +16,8 @@ also update this file, so every released version has a real entry.
 
 - `Metadata.getWalletPass({ connection })`: signs Inaya's daily wallet read pass (one plain message, no funds moved) and returns the `x-inaya-wallet-auth` header value.
 
+- `reconstructAndDecrypt` also opens files whose key used 600,000 PBKDF2 rounds (`PBKDF2_STRONG_ITERATIONS`; write them with `deriveVaultKey({ passkey, salt, iterations: PBKDF2_STRONG_ITERATIONS })`). Files at 100,000 rounds open as before.
+
 ### Changed (breaking against inayanetwork.com since the 8 Dec 2026 security fix)
 
 - `Metadata.listFiles`, `listFolders` and `listSharedWithMe` now need the owner's `connection` (signs once a day, cached in memory) or a `walletPass`. Inaya's list routes refuse a bare `owner` address. `Analytics.getWalletStorageStats` passes its `connection` through.
