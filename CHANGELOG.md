@@ -12,6 +12,12 @@ also update this file, so every released version has a real entry.
 
 ## [Unreleased]
 
+## [1.0.17-beta] - 2026-12-09
+
+Same code as 1.0.16-beta, which was tagged on the wrong commit and never reached npm. Release
+workflows now run on Node 24 so npm trusted publishing works. Ships with node-daemon 0.1.3
+(same code as the unpublished 0.1.2: signed node registration).
+
 ## [1.0.16-beta] - 2026-12-09
 
 Same contents as 1.0.15-beta. Release now publishes through npm trusted publishing (OIDC); 1.0.14-beta and 1.0.15-beta were tagged but never reached npm.

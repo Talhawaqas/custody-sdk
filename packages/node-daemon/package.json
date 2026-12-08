@@ -1,6 +1,6 @@
 {
   "name": "@inaya-network/node-daemon",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Minimal Inaya Network node operator daemon -- registers your node on-chain and reports heartbeat/telemetry. Does not store or serve shards.",
   "type": "module",
   "bin": {
