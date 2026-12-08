@@ -34,7 +34,19 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then EXE="$PWD/$(ls -d dist/mac*/"Inaya Node.app")/Contents/MacOS/Inaya Node"; else EXE="$(cygpath -w "$PWD")\\dist\\win-unpacked\\Inaya Node.exe"; fi
           echo "Testing: $EXE"
-          node test/e2e.cjs "$EXE"
+          E2E_DEBUG=1 node test/e2e.cjs "$EXE" || { echo "::warning::e2e failed; collecting evidence"
+            mkdir -p e2e-shots
+            if [ "$RUNNER_OS" = "macOS" ]; then screencapture -x e2e-shots/screen-at-failure.png || true; fi
+            exit 1; }
+      - name: Windows evidence - start the packaged app directly
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\win-unpacked\Inaya Node.exe" -ArgumentList "--enable-logging" -PassThru -RedirectStandardError e2e-shots\stderr.txt -RedirectStandardOutput e2e-shots\stdout.txt
+          Start-Sleep 15
+          "running after 15s: " + (-not $p.HasExited) + " exit: " + $p.ExitCode
+          Get-Content e2e-shots\stderr.txt -ErrorAction SilentlyContinue | Select-Object -First 40
+          if (-not $p.HasExited) { Stop-Process $p.Id }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -11,6 +11,7 @@ const fs = require("fs"); const os = require("os"); const path = require("path")
   const exe = process.argv[2] ? path.resolve(process.argv[2]) : null;
   // CI machines (Mac VMs especially) have no GPU: without --disable-gpu the window never finishes loading.
   const extra = [...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.env.CI ? ["--disable-gpu"] : [])];
+  if (process.env.E2E_DEBUG) process.env.DEBUG = "pw:browser*";
   const app = await _electron.launch({
     ...(exe ? { executablePath: exe, args: extra } : { args: [...extra, dir] }),
     env: { ...process.env, HOME: home, USERPROFILE: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", ELECTRON_ENABLE_LOGGING: "1" },
