@@ -1,0 +1,31 @@
+# Publishes packages/node-daemon (@inaya-network/node-daemon) to npm when a tag like node-daemon-v0.1.1 is pushed
+# (or a GitHub Release is created with that tag). The tag's version must match packages/node-daemon/package.json.
+name: Release node-daemon
+on:
+  push:
+    tags: ["node-daemon-v*"]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/node-daemon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+      - name: Tag matches package version
+        run: |
+          WANT="${GITHUB_REF_NAME#node-daemon-v}"; HAVE=$(node -p "require('./package.json').version")
+          if [ "$WANT" != "$HAVE" ]; then echo "::error::Tag $WANT does not match package.json $HAVE"; exit 1; fi
+      - run: npm install --no-audit --no-fund
+      - run: node bin/*.js --help > /dev/null
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
