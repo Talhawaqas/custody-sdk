@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'" />
+  <title>Inaya Node</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <img src="logo.png" alt="" class="logo" />
+    <div class="brand">INAYA <span>NODE</span></div>
+    <div class="spacer"></div>
+    <div id="topAddr" class="addr hidden" title="Copy address"></div>
+    <button id="lockBtn" class="ghost small hidden">Lock</button>
+  </header>
+
+  <main>
+    <!-- Setup: no wallet on this computer yet -->
+    <section id="setup" class="screen hidden">
+      <h1>Set up your Inaya node</h1>
+      <p class="muted">Your node needs a wallet. It identifies your node and receives your rewards. The key stays on this computer, encrypted with your password.</p>
+      <div class="tabs">
+        <button class="tab active" data-tab="create">Create a new wallet</button>
+        <button class="tab" data-tab="import">Use an existing wallet</button>
+      </div>
+      <form id="setupForm" class="card form">
+        <label id="keyRow" class="hidden">Private key
+          <input id="setupKey" type="password" autocomplete="off" spellcheck="false" placeholder="0x..." />
+        </label>
+        <label>Password (at least 8 characters)
+          <input id="setupPw" type="password" autocomplete="new-password" />
+        </label>
+        <label>Confirm password
+          <input id="setupPw2" type="password" autocomplete="new-password" />
+        </label>
+        <label class="check"><input id="setupRemember" type="checkbox" checked /> Remember password on this computer, so the node can start on its own</label>
+        <div class="err" id="setupErr"></div>
+        <button class="primary" type="submit" id="setupBtn">Create wallet</button>
+        <p class="hint">Already used the command-line node? It shares the same wallet file, so just unlock with your existing password.</p>
+      </form>
+    </section>
+
+    <!-- Unlock -->
+    <section id="unlock" class="screen hidden">
+      <h1>Welcome back</h1>
+      <p class="muted">Enter your node password to unlock wallet <span id="unlockAddr" class="mono"></span>.</p>
+      <form id="unlockForm" class="card form narrow">
+        <label>Password <input id="unlockPw" type="password" autocomplete="current-password" autofocus /></label>
+        <label class="check"><input id="unlockRemember" type="checkbox" /> Remember password on this computer</label>
+        <div class="err" id="unlockErr"></div>
+        <button class="primary" type="submit">Unlock</button>
+      </form>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dash" class="screen hidden">
+      <div class="hero card">
+        <div>
+          <div class="pill" id="statePill">Stopped</div>
+          <h1 id="stateTitle">Your node is stopped</h1>
+          <p class="muted" id="stateSub">Start it to check in with Inaya every 5 minutes.</p>
+        </div>
+        <div class="hero-actions">
+          <button class="primary big" id="runBtn">Start node</button>
+          <button class="ghost small" id="beatBtn">Check in now</button>
+        </div>
+      </div>
+
+      <div id="registerCard" class="card hidden">
+        <h2>Register this node</h2>
+        <p class="muted">One-time step. It records your node on the blockchain and with Inaya. It needs a small amount of BNB (testnet) for the network fee. <a href="#" id="faucetLink">Get free testnet BNB</a></p>
+        <form id="registerForm" class="row">
+          <label>Storage you offer (GB) <input id="capacity" type="number" min="1" step="1" value="100" /></label>
+          <button class="primary" type="submit" id="registerBtn">Register</button>
+        </form>
+        <div class="err" id="registerErr"></div>
+      </div>
+
+      <div class="grid">
+        <div class="card stat"><div class="k">Registration</div><div class="v" id="sReg">—</div><div class="s" id="sRegSub"></div></div>
+        <div class="card stat"><div class="k">Uptime score</div><div class="v" id="sUptime">—</div><div class="s" id="sUptimeSub"></div></div>
+        <div class="card stat"><div class="k">Last check-in</div><div class="v" id="sBeat">—</div><div class="s" id="sBeatSub"></div></div>
+        <div class="card stat"><div class="k">Rewards earned</div><div class="v" id="sEarn">—</div><div class="s">USDT, on-chain</div></div>
+        <div class="card stat"><div class="k">Wallet balance</div><div class="v" id="sBal">—</div><div class="s">BNB (testnet), pays network fees</div></div>
+        <div class="card stat"><div class="k">Tier</div><div class="v" id="sTier">—</div><div class="s" id="sCap"></div></div>
+      </div>
+
+      <div class="cols">
+        <div class="card">
+          <h2>Activity</h2>
+          <ul id="log" class="log"></ul>
+        </div>
+        <div class="card">
+          <h2>Settings</h2>
+          <label class="check"><input type="checkbox" id="optRun" /> Start the node when I unlock</label>
+          <label class="check" id="optLoginRow"><input type="checkbox" id="optLogin" /> Open Inaya Node when my computer starts</label>
+          <label class="check"><input type="checkbox" id="optRemember" /> Remember my password on this computer</label>
+          <p class="hint" id="settingsHint"></p>
+          <h2 class="mt">Backup</h2>
+          <p class="muted">Save your private key somewhere safe. Anyone with it controls your node's wallet.</p>
+          <button class="ghost" id="exportBtn">Show private key</button>
+          <div id="exportBox" class="hidden">
+            <form id="exportForm" class="row"><input id="exportPw" type="password" placeholder="Password" /><button class="ghost" type="submit">Reveal</button></form>
+            <div class="err" id="exportErr"></div>
+            <code id="exportKey" class="key hidden"></code>
+          </div>
+          <p class="hint mt">Version <span id="ver"></span> · <a href="#" id="siteLink">inayanetwork.com</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
