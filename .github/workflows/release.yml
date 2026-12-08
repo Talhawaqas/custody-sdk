@@ -92,10 +92,14 @@ jobs:
           git commit -m "Record checksums for ${{ github.ref_name }}"
           git push origin HEAD:main
 
+      # npm trusted publishing (OIDC): npm trusts this repo and workflow directly, no token to store or expire.
+      # Needs npm 11.5+; prerelease versions (x.y.z-beta) go to the "beta" dist-tag, as before.
       - name: Publish to npm
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm install -g npm@latest
+          V=$(node -p "require('./package.json').version")
+          case "$V" in *-*) TAG=beta;; *) TAG=latest;; esac
+          npm publish --provenance --access public --tag "$TAG"
 
       - name: Attach tarball and checksums to the GitHub Release
         uses: softprops/action-gh-release@v2

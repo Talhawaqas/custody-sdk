@@ -12,6 +12,10 @@ also update this file, so every released version has a real entry.
 
 ## [Unreleased]
 
+## [1.0.16-beta] - 2026-12-09
+
+Same contents as 1.0.15-beta. Release now publishes through npm trusted publishing (OIDC); 1.0.14-beta and 1.0.15-beta were tagged but never reached npm.
+
 ## [1.0.15-beta] - 2026-12-09
 
 Same contents as 1.0.14-beta, which was tagged but never published to npm.

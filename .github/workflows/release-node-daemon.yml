@@ -25,7 +25,8 @@ jobs:
           if [ "$WANT" != "$HAVE" ]; then echo "::error::Tag $WANT does not match package.json $HAVE"; exit 1; fi
       - run: npm install --no-audit --no-fund
       - run: node bin/*.js --help > /dev/null
+      # npm trusted publishing (OIDC): no token needed once npm trusts this workflow (needs npm 11.5+).
       - name: Publish to npm
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm install -g npm@latest
+          npm publish --provenance --access public
