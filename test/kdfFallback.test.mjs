@@ -7,8 +7,9 @@ for (const iterations of [undefined, PBKDF2_STRONG_ITERATIONS]) {
   test(`reconstructAndDecrypt opens a file written with ${iterations ?? "default"} rounds; a wrong passkey fails`, async () => {
     const encryptionKey = await deriveVaultKey({ passkey: "pk", salt: generateSecureSalt(16), ...(iterations ? { iterations } : {}) });
     const { shardAlpha, shardBeta } = await disperseAndSlice({ file: Object.assign(file(), { name: "a.txt" }), encryptionKey });
-    const url = await reconstructAndDecrypt({ shardAlpha, shardBeta, passkey: "pk" });
+    const both = [100000, PBKDF2_STRONG_ITERATIONS];
+    const url = await reconstructAndDecrypt({ shardAlpha, shardBeta, passkey: "pk", ...(iterations ? { iterations: both } : {}) });
     assert.match(url, /^data:text\/plain/);
-    await assert.rejects(reconstructAndDecrypt({ shardAlpha, shardBeta, passkey: "nope" }));
+    await assert.rejects(reconstructAndDecrypt({ shardAlpha, shardBeta, passkey: "nope", iterations: both }));
   });
 }

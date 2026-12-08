@@ -38,6 +38,8 @@ export interface ReconstructAndDecryptParams {
   shardAlpha: string;
   shardBeta: string;
   passkey: string;
+  /** PBKDF2 round counts to try, in order. Default [100000]. */
+  iterations?: number | number[];
 }
 
 /** Result of deriveEncryptionKeypairFromSignature() — deterministic per signature, never needs

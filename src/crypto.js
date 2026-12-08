@@ -125,7 +125,7 @@ export async function disperseAndSlice({ file, encryptionKey }) {
  * Reassembles Shard Alpha + Shard Beta and decrypts back to the original
  * file using only the passkey — mirrors the dApp's existing reconstruct flow.
  */
-export async function reconstructAndDecrypt({ shardAlpha, shardBeta, passkey }) {
+export async function reconstructAndDecrypt({ shardAlpha, shardBeta, passkey, iterations = [PBKDF2_ITERATIONS] }) {
   if (!passkey) throw new InayaValidationError("InayaKernel.reconstructAndDecrypt: passkey is required.");
   const fullCipherText = shardAlpha + shardBeta;
   const combined = fromBase64(fullCipherText);
@@ -134,11 +134,12 @@ export async function reconstructAndDecrypt({ shardAlpha, shardBeta, passkey }) 
   const iv = combined.slice(SALT_BYTES, SALT_BYTES + IV_BYTES);
   const encrypted = combined.slice(SALT_BYTES + IV_BYTES);
 
-  // This format has no field for the round count. Files so far use 100,000; writers may move to
-  // PBKDF2_STRONG_ITERATIONS (600,000, Inaya Security Review 8 Dec 2026) by passing `iterations` to
-  // deriveVaultKey(), and those open on the second try. A wrong passkey fails both.
+  // This format has no field for the round count. Pass every count the file may use, e.g.
+  // iterations: [PBKDF2_ITERATIONS, PBKDF2_STRONG_ITERATIONS] if your app writes 600,000-round files
+  // (Inaya Security Review 8 Dec 2026). Each extra count costs a full derivation on a wrong passkey, which
+  // is slow in plain-JavaScript runtimes (React Native), so the default tries only 100,000.
   let decrypted; let lastErr;
-  for (const c of [PBKDF2_ITERATIONS, PBKDF2_STRONG_ITERATIONS]) {
+  for (const c of [].concat(iterations)) {
     try { decrypted = gcm(pbkdf2(sha256, passkey, salt, { c, dkLen: AES_KEY_BYTES }), iv).decrypt(encrypted); break; } catch (err) { lastErr = err; }
   }
   if (!decrypted) throw lastErr;

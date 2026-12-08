@@ -16,7 +16,7 @@ also update this file, so every released version has a real entry.
 
 - `Metadata.getWalletPass({ connection })`: signs Inaya's daily wallet read pass (one plain message, no funds moved) and returns the `x-inaya-wallet-auth` header value.
 
-- `reconstructAndDecrypt` also opens files whose key used 600,000 PBKDF2 rounds (`PBKDF2_STRONG_ITERATIONS`; write them with `deriveVaultKey({ passkey, salt, iterations: PBKDF2_STRONG_ITERATIONS })`). Files at 100,000 rounds open as before.
+- `reconstructAndDecrypt` takes an optional `iterations` list, e.g. `[100000, PBKDF2_STRONG_ITERATIONS]`, to open files whose key used 600,000 PBKDF2 rounds (write them with `deriveVaultKey({ passkey, salt, iterations: PBKDF2_STRONG_ITERATIONS })`). The default stays 100,000 only, so React Native apps don't pay for extra derivations on a wrong passkey.
 
 ### Changed (breaking against inayanetwork.com since the 8 Dec 2026 security fix)
 
