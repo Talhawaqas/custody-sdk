@@ -12,6 +12,10 @@ also update this file, so every released version has a real entry.
 
 ## [Unreleased]
 
+## [1.0.14-beta] - 2026-12-08
+
+Security Review 8 Dec 2026 follow-up (wallet read pass, optional 600k PBKDF2 reads).
+
 ### Added
 
 - `Metadata.getWalletPass({ connection })`: signs Inaya's daily wallet read pass (one plain message, no funds moved) and returns the `x-inaya-wallet-auth` header value.
