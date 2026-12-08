@@ -1,12 +1,17 @@
-# Publishes packages/node-daemon (@inaya-network/node-daemon) to npm when a tag like node-daemon-v0.1.1 is pushed
-# (or a GitHub Release is created with that tag). The tag's version must match packages/node-daemon/package.json.
+# Publishes packages/node-daemon (@inaya-network/node-daemon) to npm automatically when its version in
+# packages/node-daemon/package.json changes on main-8783hm, then tags the commit node-daemon-v<version>.
+# A pushed "node-daemon-v*" tag or a manual run still works. If the version is already on npm, nothing happens.
 name: Release node-daemon
 on:
   push:
+    branches: [main-8783hm]
+    paths: [packages/node-daemon/package.json]
     tags: ["node-daemon-v*"]
+  workflow_dispatch:
+concurrency: { group: release-node-daemon, cancel-in-progress: false }
 permissions:
-  contents: read
-  id-token: write
+  contents: write   # push the node-daemon-v<version> tag after publishing
+  id-token: write   # npm trusted publishing + provenance
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -19,14 +24,29 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Tag matches package version
+      - name: Version (skip if already on npm)
+        id: version
         run: |
-          WANT="${GITHUB_REF_NAME#node-daemon-v}"; HAVE=$(node -p "require('./package.json').version")
-          if [ "$WANT" != "$HAVE" ]; then echo "::error::Tag $WANT does not match package.json $HAVE"; exit 1; fi
+          V=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "${GITHUB_REF_NAME#node-daemon-v}" != "$V" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json $V"; exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if npm view "@inaya-network/node-daemon@$V" version >/dev/null 2>&1; then
+            echo "$V is already on npm; nothing to release."; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - run: npm install --no-audit --no-fund
+        if: steps.version.outputs.skip != 'true'
       - run: node bin/*.js --help > /dev/null
+        if: steps.version.outputs.skip != 'true'
       # npm trusted publishing (OIDC): no token needed once npm trusts this workflow (needs npm 11.5+).
       - name: Publish to npm
+        if: steps.version.outputs.skip != 'true'
         run: |
           npm install -g npm@latest
           npm publish --provenance --access public
+      - name: Tag the release commit
+        if: steps.version.outputs.skip != 'true' && github.ref_type != 'tag'
+        run: |
+          T="node-daemon-v${{ steps.version.outputs.version }}"
+          git tag "$T" "$GITHUB_SHA" && git push origin "$T" || echo "::warning::could not push tag $T"

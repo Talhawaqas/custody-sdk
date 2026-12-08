@@ -5,9 +5,17 @@ name: Release
 # docs/VERIFYING_RELEASES.md's third-party verification instructions -- if a step here
 # changes, that doc needs updating to match.
 
+# Publishes automatically when the version in package.json changes on main-8783hm (no manual tag or GitHub
+# Release needed: this workflow creates both). A pushed "v*" tag or a manual run still works too.
+# If that version is already on npm, the run stops early and changes nothing.
 on:
   push:
+    branches: [main-8783hm]
+    paths: [package.json]
     tags: ["v*"]
+  workflow_dispatch:
+
+concurrency: { group: release-sdk, cancel-in-progress: false }
 
 permissions:
   contents: write   # attach checksums/tarball to the GitHub Release, push CHECKSUMS.md
@@ -26,19 +34,30 @@ jobs:
           node-version: 24
           registry-url: "https://registry.npmjs.org"
 
-      - name: Derive version from the tag
+      - name: Version from package.json (skip if already on npm)
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      - name: CHANGELOG.md must be updated for this release
         run: |
-          if ! git diff --name-only "$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || git rev-list --max-parents=0 HEAD)" HEAD | grep -q '^CHANGELOG\.md$'; then
-            echo "::error::CHANGELOG.md wasn't updated since the last tag. Add a real entry for ${{ steps.version.outputs.version }} before releasing."
+          V=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$V" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json $V"; exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if npm view "@inaya-network/custody-sdk@$V" version >/dev/null 2>&1; then
+            echo "$V is already on npm; nothing to release."; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: CHANGELOG.md must have an entry for this release
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          if ! grep -qF "## [${{ steps.version.outputs.version }}]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no entry for ${{ steps.version.outputs.version }}. Add one before releasing."
             exit 1
           fi
 
       - run: npm ci
+        if: steps.version.outputs.skip != 'true'
       - run: npm test
+        if: steps.version.outputs.skip != 'true'
 
       # git-tree-hash uses `git rev-parse HEAD^{tree}` -- git's own content-addressed tree
       # object id -- rather than `git archive HEAD | sha256sum`. The two are NOT
@@ -49,6 +68,7 @@ jobs:
       # independent party reproduce it with whatever git they have installed. The tree
       # object id is git's native, version-independent proof that content matches.
       - name: Compute checksums
+        if: steps.version.outputs.skip != 'true'
         id: checksums
         run: |
           npm pack
@@ -64,6 +84,7 @@ jobs:
       # honestly below (no fabricated CID) rather than silently dropped or blocking the rest
       # of the release.
       - name: Pin release to IPFS
+        if: steps.version.outputs.skip != 'true'
         id: pin
         continue-on-error: true
         env:
@@ -73,6 +94,7 @@ jobs:
           echo "cid=$CID" >> "$GITHUB_OUTPUT"
 
       - name: Record checksums in CHECKSUMS.md
+        if: steps.version.outputs.skip != 'true'
         run: |
           if [ "${{ steps.pin.outcome }}" = "success" ]; then
             CID_LINE="- ipfs-cid: \`${{ steps.pin.outputs.cid }}\`"
@@ -81,7 +103,7 @@ jobs:
           fi
           cat >> CHECKSUMS.md << EOF
 
-          ## ${{ github.ref_name }} ($(date -u +%Y-%m-%d))
+          ## v${{ steps.version.outputs.version }} ($(date -u +%Y-%m-%d))
           - git-tree-hash: \`${{ steps.checksums.outputs.tree_hash }}\`
           - npm-tarball-sha256: \`${{ steps.checksums.outputs.npm_sha256 }}\`
           $CID_LINE
@@ -89,12 +111,15 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add CHECKSUMS.md
-          git commit -m "Record checksums for ${{ github.ref_name }}"
+          git commit -m "Record checksums for v${{ steps.version.outputs.version }}"
           git push origin HEAD:main
+          # keep the working branch in step with main so the next release fast-forwards (best effort)
+          git push origin HEAD:main-8783hm || echo "::warning::main-8783hm moved on; merge main into it before the next release"
 
       # npm trusted publishing (OIDC): npm trusts this repo and workflow directly, no token to store or expire.
       # Needs npm 11.5+; prerelease versions (x.y.z-beta) go to the "beta" dist-tag, as before.
       - name: Publish to npm
+        if: steps.version.outputs.skip != 'true'
         run: |
           npm install -g npm@latest
           V=$(node -p "require('./package.json').version")
@@ -102,8 +127,13 @@ jobs:
           npm publish --provenance --access public --tag "$TAG"
 
       - name: Attach tarball and checksums to the GitHub Release
+        if: steps.version.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ contains(steps.version.outputs.version, '-') }}
           files: ${{ steps.checksums.outputs.tarball }}
           body: |
             **Git tree hash:** `${{ steps.checksums.outputs.tree_hash }}`
