@@ -1,7 +1,8 @@
 # Builds the "Inaya Node" desktop app (apps/node-desktop) for Windows, macOS and Linux and publishes the
 # installers as a GitHub Release "node-desktop-v<version>". Runs automatically when the version in
 # apps/node-desktop/package.json changes on main-8783hm, or by hand (Actions > Release node desktop app > Run).
-# If a release for that version already exists, nothing happens.
+# If a release for that version already has every installer, nothing happens; if one is missing (e.g. GitHub had
+# no free Mac machine), run it again and the missing installer is added to the same release.
 name: Release node desktop app
 on:
   push:
@@ -24,8 +25,9 @@ jobs:
         run: |
           V=$(node -p "require('./apps/node-desktop/package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if gh api "repos/${{ github.repository }}/releases/tags/node-desktop-v$V" >/dev/null 2>&1; then
-            echo "node-desktop-v$V already released; nothing to do."; echo "skip=true" >> "$GITHUB_OUTPUT"
+          ASSETS=$(gh api "repos/${{ github.repository }}/releases/tags/node-desktop-v$V" --jq '[.assets[].name]|join(" ")' 2>/dev/null || true)
+          if echo "$ASSETS" | grep -q '\.exe' && echo "$ASSETS" | grep -q '\.dmg' && echo "$ASSETS" | grep -q '\.AppImage'; then
+            echo "node-desktop-v$V already has every installer; nothing to do."; echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
   build:
@@ -66,17 +68,22 @@ jobs:
 
   release:
     needs: [check, build]
+    # publish whatever installers were built, even if one platform failed or had no machine
+    if: always() && needs.check.result == 'success' && needs.check.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
-      - run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: |
+          ls out >/dev/null 2>&1 && [ -n "$(ls out)" ] || { echo "::error::No installers were built."; exit 1; }
+          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: node-desktop-v${{ needs.check.outputs.version }}
           name: Inaya Node desktop app ${{ needs.check.outputs.version }}
           target_commitish: ${{ github.sha }}
           files: out/*
+          overwrite_files: true
           body: |
             Desktop app for Inaya node operators: set up a wallet, register your node and keep it checking in, without the command line.
 
