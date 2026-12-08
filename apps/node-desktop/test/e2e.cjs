@@ -7,14 +7,18 @@ const fs = require("fs"); const os = require("os"); const path = require("path")
 (async () => {
   const dir = path.resolve(__dirname, "..");
   const out = path.join(dir, "e2e-shots"); fs.mkdirSync(out, { recursive: true });
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "inaya-e2e-"));
+  // Locally the test uses a throwaway home folder so it never touches a real wallet. CI machines are
+  // brand new and wiped afterwards, so there it keeps the real home: on a Mac, moving HOME hides the login
+  // keychain and macOS then blocks the app with a "Keychain Not Found" prompt.
+  const isolate = !process.env.CI;
+  const home = isolate ? fs.mkdtempSync(path.join(os.tmpdir(), "inaya-e2e-")) : os.homedir();
   const exe = process.argv[2] ? path.resolve(process.argv[2]) : null;
   // CI machines (Mac VMs especially) have no GPU: without --disable-gpu the window never finishes loading.
   const extra = [...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.env.CI ? ["--disable-gpu"] : [])];
   if (process.env.E2E_DEBUG) process.env.DEBUG = "pw:browser*";
   const app = await _electron.launch({
     ...(exe ? { executablePath: exe, args: extra } : { args: [...extra, dir] }),
-    env: { ...process.env, HOME: home, USERPROFILE: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", ELECTRON_ENABLE_LOGGING: "1" },
+    env: { ...process.env, ...(isolate ? { HOME: home, USERPROFILE: home } : {}), ELECTRON_DISABLE_SECURITY_WARNINGS: "1", ELECTRON_ENABLE_LOGGING: "1" },
     timeout: 60000,
   });
   app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
