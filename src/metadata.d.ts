@@ -56,6 +56,10 @@ export interface RestoreFileParams {
 
 export interface ListFilesParams {
   owner: string;
+  /** The owner's wallet; signs the daily read pass once. Required unless walletPass is given. */
+  connection?: unknown;
+  /** A pass from getWalletPass(), for callers that sign elsewhere. */
+  walletPass?: string;
   folderId?: string | null;
   includeDeleted?: boolean;
   apiBaseUrl?: string;
@@ -100,6 +104,10 @@ export interface DeleteFolderParams {
 
 export interface ListFoldersParams {
   owner: string;
+  /** The owner's wallet; signs the daily read pass once. Required unless walletPass is given. */
+  connection?: unknown;
+  /** A pass from getWalletPass(), for callers that sign elsewhere. */
+  walletPass?: string;
   parentFolderId?: string | null;
   apiBaseUrl?: string;
 }
@@ -159,6 +167,10 @@ export interface RevokeShareParams {
 
 export interface ListSharedWithMeParams {
   owner: string;
+  /** The owner's wallet; signs the daily read pass once. Required unless walletPass is given. */
+  connection?: unknown;
+  /** A pass from getWalletPass(), for callers that sign elsewhere. */
+  walletPass?: string;
   apiBaseUrl?: string;
 }
 
@@ -171,6 +183,9 @@ export interface SharedFileRecord {
 
 export interface MetadataAPI {
   signMetadataAction(params: SignMetadataActionParams): Promise<MetadataAuth>;
+  /** Signs (once a day) the wallet read pass Inaya's list routes require; returns the x-inaya-wallet-auth header value. */
+  getWalletPass(params: { connection: unknown }): Promise<string>;
+  buildWalletPassMessage(address: string, issuedAt: number): string;
 
   registerFileMetadata(params: RegisterFileMetadataParams): Promise<FileMetadataRecord>;
   renameFile(params: RenameFileParams): Promise<FileMetadataRecord>;

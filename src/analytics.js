@@ -92,7 +92,7 @@ async function getWalletStorageStats({ connection, address, apiBaseUrl = "", cus
   const provider = resolveProvider(connection);
   const contract = new ethers.Contract(custodyAddress, INAYA_CUSTODY_ABI, provider);
 
-  const { files } = await Metadata.listFiles({ owner: address, apiBaseUrl });
+  const { files } = await Metadata.listFiles({ owner: address, apiBaseUrl, connection });
 
   const reconciled = [];
   const unreconciled = [];

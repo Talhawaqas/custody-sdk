@@ -14,6 +14,12 @@ also update this file, so every released version has a real entry.
 
 ### Added
 
+- `Metadata.getWalletPass({ connection })`: signs Inaya's daily wallet read pass (one plain message, no funds moved) and returns the `x-inaya-wallet-auth` header value.
+
+### Changed (breaking against inayanetwork.com since the 8 Dec 2026 security fix)
+
+- `Metadata.listFiles`, `listFolders` and `listSharedWithMe` now need the owner's `connection` (signs once a day, cached in memory) or a `walletPass`. Inaya's list routes refuse a bare `owner` address. `Analytics.getWalletStorageStats` passes its `connection` through.
+
 - `InayaKernel.IdentityIntegration`: a thin, stateless client for the Identity Integration API (`/api/integrations/identity/*`) and its signed inbound webhooks (HMAC-SHA256 over timestamp and raw body, header `X-Inaya-Signature: v1=...`), for automation platforms, RMM scripts and small services. It only talks to Inaya; nothing in it talks to Entra, Active Directory or Rewst. Per-call `{ baseUrl, credential }`, no hidden configuration and no singleton, like `TrustPlatform`. Verified against a local stand-in server (3 tests); it is not yet exercised by a real Rewst workflow.
 
 ## [1.0.10-beta]

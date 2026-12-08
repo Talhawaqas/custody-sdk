@@ -69,10 +69,10 @@ async function postJSON(url, body) {
   }
 }
 
-async function getJSON(url) {
+async function getJSON(url, headers) {
   try {
     return await withRetry(async () => {
-      const res = await fetch(url);
+      const res = await fetch(url, headers ? { headers } : undefined);
       const data = await res.json();
       if (!res.ok) throw new InayaNetworkError(data?.error || `Request to ${url} failed (HTTP ${res.status})`, { code: `HTTP_${res.status}` });
       return data;
@@ -119,6 +119,55 @@ async function signMetadataAction({ connection, action, resourceId, extra }) {
   } catch (err) {
     throw translateError(err, "Metadata.signMetadataAction");
   }
+}
+
+// ------------------------------------------------------------------
+// Wallet read pass (Inaya Security Review, 8 Dec 2026). Inaya's list routes now refuse a bare
+// `owner` address: the wallet signs ONE plain message per day and sends it as the
+// x-inaya-wallet-auth header. The pass is kept in memory for 23.5 hours. Signing moves no funds.
+// The message text must match inaya-network-dapp/src/lib/walletReadAuth.js exactly.
+// ------------------------------------------------------------------
+
+const WALLET_PASS_HEADER = "x-inaya-wallet-auth";
+const WALLET_PASS_REUSE_MS = 23.5 * 60 * 60 * 1000;
+const walletPassCache = new Map();
+
+function buildWalletPassMessage(address, issuedAt) {
+  return [
+    "Inaya Wallet Read Access",
+    `address: ${String(address).toLowerCase()}`,
+    `issuedAt: ${issuedAt}`,
+    "",
+    "Signing proves you own this wallet so Inaya can show you your own files. It moves no funds and expires after 24 hours.",
+  ].join("\n");
+}
+
+function base64url(text) {
+  const b64 = typeof Buffer !== "undefined" ? Buffer.from(text, "utf8").toString("base64") : btoa(unescape(encodeURIComponent(text)));
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Returns the x-inaya-wallet-auth header value for `connection`'s wallet, signing once per day. */
+async function getWalletPass({ connection }) {
+  try {
+    const signer = await resolveSigner(connection);
+    const address = (await signer.getAddress()).toLowerCase();
+    const cached = walletPassCache.get(address);
+    if (cached && Date.now() - cached.issuedAt < WALLET_PASS_REUSE_MS) return cached.header;
+    const issuedAt = Date.now();
+    const signature = await signer.signMessage(buildWalletPassMessage(address, issuedAt));
+    const header = base64url(JSON.stringify({ address, issuedAt, signature }));
+    walletPassCache.set(address, { issuedAt, header });
+    return header;
+  } catch (err) {
+    throw translateError(err, "Metadata.getWalletPass");
+  }
+}
+
+async function readHeaders({ connection, walletPass }, fn) {
+  if (walletPass) return { [WALLET_PASS_HEADER]: walletPass };
+  if (connection) return { [WALLET_PASS_HEADER]: await getWalletPass({ connection }) };
+  throw new InayaValidationError(`Metadata.${fn}: pass \`connection\` (the owner's wallet) or a \`walletPass\` from getWalletPass(); Inaya's list routes require the owner's signature.`);
 }
 
 // ------------------------------------------------------------------
@@ -173,14 +222,13 @@ async function restoreFile({ connection, fileHash, apiBaseUrl = "" }) {
   return postJSON(`${apiBaseUrl}/api/metadata/restore-file`, { fileHash, ...auth });
 }
 
-/** Read-only — lists a wallet's file metadata, optionally scoped to one folder. Not signature-gated
- *  (same trust level as Payments.getPaygAssets); your backend can layer its own session/auth on top
- *  of the `owner` filter if you need stronger read privacy than "knows the address". */
-async function listFiles({ owner, folderId, includeDeleted = false, apiBaseUrl = "" }) {
+/** Read-only — lists a wallet's file metadata, optionally scoped to one folder. Needs the owner's
+ *  `connection` (signs the daily wallet pass once) or a `walletPass` from getWalletPass(). */
+async function listFiles({ owner, folderId, includeDeleted = false, apiBaseUrl = "", connection, walletPass }) {
   if (!owner) throw new InayaValidationError("Metadata.listFiles: owner is required.");
   const qs = new URLSearchParams({ owner, includeDeleted: String(includeDeleted) });
   if (folderId !== undefined && folderId !== null) qs.set("folderId", folderId);
-  return getJSON(`${apiBaseUrl}/api/metadata/list-files?${qs.toString()}`);
+  return getJSON(`${apiBaseUrl}/api/metadata/list-files?${qs.toString()}`, await readHeaders({ connection, walletPass }, "listFiles"));
 }
 
 // ------------------------------------------------------------------
@@ -219,11 +267,11 @@ async function deleteFolder({ connection, folderId, apiBaseUrl = "" }) {
 }
 
 /** Read-only — lists a wallet's virtual folders under one parent (null = root). */
-async function listFolders({ owner, parentFolderId = null, apiBaseUrl = "" }) {
+async function listFolders({ owner, parentFolderId = null, apiBaseUrl = "", connection, walletPass }) {
   if (!owner) throw new InayaValidationError("Metadata.listFolders: owner is required.");
   const qs = new URLSearchParams({ owner });
   if (parentFolderId !== null) qs.set("parentFolderId", parentFolderId);
-  return getJSON(`${apiBaseUrl}/api/metadata/list-folders?${qs.toString()}`);
+  return getJSON(`${apiBaseUrl}/api/metadata/list-folders?${qs.toString()}`, await readHeaders({ connection, walletPass }, "listFolders"));
 }
 
 // ------------------------------------------------------------------
@@ -346,10 +394,10 @@ async function revokeShare({ connection, fileHash, granteeAddress, apiBaseUrl = 
 /** Read-only — lists files shared with `owner` by other wallets, including each grant's
  *  wrappedVaultKey so the caller can unwrap and decrypt locally (or just call
  *  getSharedFileKey() per-file instead, which does the unwrap for you). */
-async function listSharedWithMe({ owner, apiBaseUrl = "" }) {
+async function listSharedWithMe({ owner, apiBaseUrl = "", connection, walletPass }) {
   if (!owner) throw new InayaValidationError("Metadata.listSharedWithMe: owner is required.");
   const qs = new URLSearchParams({ owner });
-  return getJSON(`${apiBaseUrl}/api/metadata/list-shared-with-me?${qs.toString()}`);
+  return getJSON(`${apiBaseUrl}/api/metadata/list-shared-with-me?${qs.toString()}`, await readHeaders({ connection, walletPass }, "listSharedWithMe"));
 }
 
 /** The recipient-side half of the sharing flow: fetches the wrappedVaultKey for one specific
@@ -397,4 +445,6 @@ export const Metadata = {
   revokeShare,
   listSharedWithMe,
   getSharedFileKey,
+  getWalletPass,
+  buildWalletPassMessage,
 };
