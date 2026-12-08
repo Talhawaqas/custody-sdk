@@ -12,6 +12,10 @@ also update this file, so every released version has a real entry.
 
 ## [Unreleased]
 
+## [1.0.15-beta] - 2026-12-09
+
+Same contents as 1.0.14-beta, which was tagged but never published to npm.
+
 ## [1.0.14-beta] - 2026-12-08
 
 Security Review 8 Dec 2026 follow-up (wallet read pass, optional 600k PBKDF2 reads).
