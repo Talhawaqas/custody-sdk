@@ -8,17 +8,21 @@ const fs = require("fs"); const os = require("os"); const path = require("path")
   const dir = path.resolve(__dirname, "..");
   const out = path.join(dir, "e2e-shots"); fs.mkdirSync(out, { recursive: true });
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "inaya-e2e-"));
-  const exe = process.argv[2];
+  const exe = process.argv[2] ? path.resolve(process.argv[2]) : null;
   const app = await _electron.launch({
     ...(exe ? { executablePath: exe, args: process.platform === "linux" ? ["--no-sandbox"] : [] }
       : { args: process.platform === "linux" ? ["--no-sandbox", dir] : [dir] }),
-    env: { ...process.env, HOME: home, USERPROFILE: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1" },
+    env: { ...process.env, HOME: home, USERPROFILE: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", ELECTRON_ENABLE_LOGGING: "1" },
+    timeout: 60000,
   });
-  const w = await app.firstWindow();
+  app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
+  app.process().stderr?.on("data", (d) => process.stdout.write(`[app:err] ${d}`));
+  const w = await app.firstWindow({ timeout: 60000 });
+  console.log("window:", await w.url());
   const errs = []; w.on("pageerror", (e) => errs.push(e.message)); w.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
   const check = (cond, msg) => { console.log(`${cond ? "PASS" : "FAIL"} ${msg}`); if (!cond) process.exitCode = 1; };
 
-  await w.waitForLoadState("domcontentloaded");
+  await w.waitForLoadState("domcontentloaded", { timeout: 60000 });
   await w.setViewportSize({ width: 980, height: 720 });
   await w.waitForSelector("#setup:not(.hidden)");
   await w.screenshot({ path: path.join(out, "1-setup.png") });

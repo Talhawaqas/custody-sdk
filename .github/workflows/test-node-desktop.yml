@@ -32,7 +32,7 @@ jobs:
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
       - name: Click through the packaged app
         run: |
-          if [ "$RUNNER_OS" = "macOS" ]; then EXE=$(ls -d dist/mac*/"Inaya Node.app")/Contents/MacOS/"Inaya Node"; else EXE="dist/win-unpacked/Inaya Node.exe"; fi
+          if [ "$RUNNER_OS" = "macOS" ]; then EXE="$PWD/$(ls -d dist/mac*/"Inaya Node.app")/Contents/MacOS/Inaya Node"; else EXE="$PWD/dist/win-unpacked/Inaya Node.exe"; fi
           echo "Testing: $EXE"
           node test/e2e.cjs "$EXE"
       - uses: actions/upload-artifact@v4
