@@ -9,9 +9,10 @@ const fs = require("fs"); const os = require("os"); const path = require("path")
   const out = path.join(dir, "e2e-shots"); fs.mkdirSync(out, { recursive: true });
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "inaya-e2e-"));
   const exe = process.argv[2] ? path.resolve(process.argv[2]) : null;
+  // CI machines (Mac VMs especially) have no GPU: without --disable-gpu the window never finishes loading.
+  const extra = [...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.env.CI ? ["--disable-gpu"] : [])];
   const app = await _electron.launch({
-    ...(exe ? { executablePath: exe, args: process.platform === "linux" ? ["--no-sandbox"] : [] }
-      : { args: process.platform === "linux" ? ["--no-sandbox", dir] : [dir] }),
+    ...(exe ? { executablePath: exe, args: extra } : { args: [...extra, dir] }),
     env: { ...process.env, HOME: home, USERPROFILE: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", ELECTRON_ENABLE_LOGGING: "1" },
     timeout: 60000,
   });
