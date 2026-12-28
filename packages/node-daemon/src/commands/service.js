@@ -63,7 +63,7 @@ export async function serviceInstallCommand() {
       description: "Inaya Network node operator daemon -- on-chain registration + heartbeat telemetry only, no shard storage.",
       script: START_SCRIPT,
       scriptOptions: "start",
-      env: [{ name: "INAYA_DAEMON_PASSWORD", value: password }],
+      env: [{ name: "INAYA_DAEMON_PASSWORD", value: password }, { name: "INAYA_DAEMON_SERVICE", value: "1" }],
     });
     svc.on("install", () => {
       console.log(`Service "${SERVICE_NAME}" installed and starting.`);
@@ -86,7 +86,7 @@ export async function serviceInstallCommand() {
       description: "Inaya Network node operator daemon",
       script: START_SCRIPT,
       scriptOptions: "start",
-      envVars: [{ name: "INAYA_DAEMON_PASSWORD_FILE", value: passwordFile }],
+      envVars: [{ name: "INAYA_DAEMON_PASSWORD_FILE", value: passwordFile }, { name: "INAYA_DAEMON_SERVICE", value: "1" }],
     });
     svc.on("install", () => {
       console.log(`Service "${SERVICE_NAME}" installed and starting. Daemon password stored at ${passwordFile} (mode 0600), referenced by path only -- not baked into the systemd unit itself.`);
@@ -108,7 +108,7 @@ export async function serviceInstallCommand() {
       description: "Inaya Network node operator daemon",
       script: START_SCRIPT,
       scriptOptions: "start",
-      env: [{ name: "INAYA_DAEMON_PASSWORD_FILE", value: passwordFile }],
+      env: [{ name: "INAYA_DAEMON_PASSWORD_FILE", value: passwordFile }, { name: "INAYA_DAEMON_SERVICE", value: "1" }],
     });
     svc.on("install", () => {
       console.log(`Service "${SERVICE_NAME}" installed and starting. Daemon password stored at ${passwordFile} (mode 0600), referenced by path only.`);

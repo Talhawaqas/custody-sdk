@@ -55,3 +55,8 @@ export function recordError(message) {
 export function getState() {
   return readState();
 }
+
+/** The whole state, and a way to save it -- used by threatWatch.js and autoUpdate.js for their own small records. */
+export function saveState(state) {
+  writeState(state);
+}

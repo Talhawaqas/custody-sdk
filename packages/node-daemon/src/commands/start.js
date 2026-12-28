@@ -22,6 +22,8 @@ import { resolveWallet } from "../resolveWallet.js";
 import { recordRestart, recordError, getState } from "../state.js";
 import { getDaemonVersion } from "../version.js";
 import { signNodeAction } from "../nodeAuth.js";
+import { runThreatWatch, THREAT_WATCH_INTERVAL_MS } from "../threatWatch.js";
+import { autoUpdateTick, AUTO_UPDATE_INTERVAL_MS } from "../autoUpdate.js";
 import { NODE_REGISTRY_ADDRESS, NODE_REGISTRY_ABI, API_BASE_URL, HEARTBEAT_INTERVAL_MS } from "../constants.js";
 
 async function sendHeartbeat({ apiBaseUrl, nodeId, address, wallet, registry }) {
@@ -82,8 +84,26 @@ export async function startCommand(options) {
   await sendHeartbeat({ apiBaseUrl, nodeId, address, wallet, registry });
   const timer = setInterval(() => sendHeartbeat({ apiBaseUrl, nodeId, address, wallet, registry }), intervalMs);
 
+  // Inaya Firewall (29 Dec 2026): report threats from a free public list on our own, and keep the daemon up to date.
+  // Both start a few minutes after the first heartbeat, then repeat. Each can be turned off.
+  const timers = [timer];
+  const threatWatchOn = options?.threatWatch !== false && process.env.INAYA_THREAT_WATCH !== "off";
+  const autoUpdateOn = options?.autoUpdate !== false && process.env.INAYA_AUTO_UPDATE !== "off";
+  const watch = () => runThreatWatch({ wallet, address, apiBaseUrl }).catch((err) => {
+    console.error(`[${new Date().toISOString()}] Threat watch failed:`, err.message);
+    recordError(`Threat watch failed: ${err.message}`);
+  });
+  if (threatWatchOn) {
+    console.log("Threat watch is on: reporting botnet servers from the public Feodo Tracker list every 6 hours (INAYA_THREAT_WATCH=off to stop).");
+    timers.push(setTimeout(watch, 2 * 60_000), setInterval(watch, THREAT_WATCH_INTERVAL_MS));
+  }
+  if (autoUpdateOn) {
+    const update = () => autoUpdateTick({ apiBaseUrl });
+    timers.push(setTimeout(update, 5 * 60_000), setInterval(update, AUTO_UPDATE_INTERVAL_MS));
+  }
+
   const shutdown = () => {
-    clearInterval(timer);
+    for (const t of timers) { clearInterval(t); clearTimeout(t); }
     console.log("\nStopping heartbeat loop.");
     process.exit(0);
   };

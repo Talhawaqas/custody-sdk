@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // packages/node-daemon/bin/inaya-node-daemon.js
 import { Command } from "commander";
+import { getDaemonVersion } from "../src/version.js";
 import { loginCommand } from "../src/commands/login.js";
 import { registerCommand } from "../src/commands/register.js";
 import { startCommand } from "../src/commands/start.js";
@@ -15,7 +16,7 @@ program
   .description(
     "Inaya Network node operator daemon -- registers your node and reports heartbeat/telemetry. Does not store or serve shards."
   )
-  .version("0.1.0");
+  .version(getDaemonVersion());
 
 program
   .command("login")
@@ -33,6 +34,8 @@ program
   .description("Run the heartbeat loop in the foreground. Ctrl+C to stop.")
   .option("--api-base-url <url>", "Coordinator backend base URL (falls back to INAYA_API_BASE_URL, then production)")
   .option("--interval <seconds>", "Heartbeat interval in seconds (default 300)")
+  .option("--no-threat-watch", "Do not report threats from the public Feodo Tracker list (also INAYA_THREAT_WATCH=off)")
+  .option("--no-auto-update", "Do not install approved updates automatically (also INAYA_AUTO_UPDATE=off)")
   .action(startCommand);
 
 program

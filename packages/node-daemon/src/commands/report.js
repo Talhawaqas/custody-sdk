@@ -16,7 +16,7 @@ import { API_BASE_URL } from "../constants.js";
 
 const CATEGORIES = ["unknown", "phishing", "malware", "scam", "botnet_c2", "spam", "other"];
 
-function buildSecurityReportMessage({ indicator, category, confidenceBps, evidenceHash, timestamp }) {
+export function buildSecurityReportMessage({ indicator, category, confidenceBps, evidenceHash, timestamp }) {
   const lines = [
     "Inaya Security Report",
     `indicator: ${String(indicator || "").trim().toLowerCase()}`,
