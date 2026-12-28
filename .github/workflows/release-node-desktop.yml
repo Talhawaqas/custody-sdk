@@ -64,6 +64,8 @@ jobs:
             apps/node-desktop/dist/*.dmg
             apps/node-desktop/dist/*.AppImage
             apps/node-desktop/dist/*.deb
+            apps/node-desktop/dist/latest*.yml
+            apps/node-desktop/dist/*.blockmap
           if-no-files-found: error
 
   release:
@@ -77,6 +79,7 @@ jobs:
       - run: |
           ls out >/dev/null 2>&1 && [ -n "$(ls out)" ] || { echo "::error::No installers were built."; exit 1; }
           cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          echo "{\"version\":\"${{ needs.check.outputs.version }}\"}" > version.json
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: node-desktop-v${{ needs.check.outputs.version }}
@@ -96,3 +99,16 @@ jobs:
 
             Uses the same wallet file as the `@inaya-network/node-daemon` command-line tool, so existing operators just unlock with their password.
             Checksums are in `SHA256SUMS.txt`.
+      # Automatic updates (29 Dec 2026): the app checks this fixed release. Its files are replaced on every release,
+      # so it always holds the newest installers, latest*.yml (version and SHA-512 for electron-updater) and version.json.
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: node-desktop-latest
+          name: Inaya Node desktop app (latest, used for automatic updates)
+          target_commitish: ${{ github.sha }}
+          files: out/*
+          overwrite_files: true
+          make_latest: false
+          body: |
+            The newest Inaya Node desktop app, version ${{ needs.check.outputs.version }}. Installed apps update from here automatically (Windows and Linux; on a Mac the app tells you to download the new version).
+            Same files as the release node-desktop-v${{ needs.check.outputs.version }}.

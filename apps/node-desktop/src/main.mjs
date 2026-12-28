@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeCore } from "./core.mjs";
+import { startUpdater } from "./updater.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SETTINGS = () => path.join(app.getPath("userData"), "settings.json");
@@ -19,6 +20,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 let win = null;
 let tray = null;
 let quitting = false;
+let update = { state: "none" };
+let updater = null;
 const core = new NodeCore({ appVersion: app.getVersion() });
 
 function readSettings() {
@@ -81,6 +84,9 @@ function updateTray() {
     { label: "Open Inaya Node", click: showWindow },
     running ? { label: "Stop node", click: () => core.stop() } : { label: "Start node", enabled: core.isUnlocked(), click: () => safe(() => core.start()) },
     { type: "separator" },
+    ...(update.state === "ready" ? [{ label: `Restart to update (${update.version})`, click: () => { quitting = true; core.stop(); updater?.installNow(); } }] : []),
+    ...(update.state === "available-manual" ? [{ label: `Download version ${update.version}`, click: () => shell.openExternal(update.url) }] : []),
+    { label: "Check for updates", click: () => updater?.checkNow() },
     { label: "Quit", click: () => { quitting = true; app.quit(); } },
   ]));
 }
@@ -98,6 +104,8 @@ function handle(channel, fn) {
   });
 }
 
+handle("app:update", () => update);
+handle("app:checkUpdate", () => { updater?.checkNow(); return true; });
 handle("app:info", () => ({ hasWallet: core.hasWallet(), address: core.address(), unlocked: core.isUnlocked(),
   running: !!core.timer, version: app.getVersion(), platform: process.platform, settings: publicSettings(), logs: core.logs }));
 handle("wallet:create", ({ password, remember }) => { const a = core.createWallet(password); if (remember) tryRemember(password); updateTray(); return a; });
@@ -143,4 +151,9 @@ app.whenReady().then(async () => {
     try { core.unlock(pw); if (publicSettings().runOnOpen) await core.autoStart(); } catch (e) { core.log(`Couldn't unlock automatically: ${e.message}`, "error"); }
   }
   createWindow({ show: !(hidden && core.timer) });
+
+  updater = startUpdater({
+    app, log: (m, level) => core.log(m, level),
+    onState: (s) => { update = s; updateTray(); send("app:update", s); },
+  });
 });
