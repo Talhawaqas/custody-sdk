@@ -1,0 +1,47 @@
+# Installs the published old Inaya Node app, creates a throwaway wallet, installs the new version over it and checks
+# that the wallet is kept. Test only: nothing is built or published.
+name: Test node desktop update (old to new)
+on:
+  push:
+    branches: [main-8783hm]
+    paths: [".github/workflows/test-node-desktop-upgrade.yml", ".github/scripts/node-desktop-upgrade.cjs"]
+  workflow_dispatch:
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      BASE: https://github.com/Talhawaqas/custody-sdk/releases/download
+      OLD: 0.1.0
+      NEW: 0.2.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm i --no-save --no-package-lock --prefix .github/scripts playwright@1.50.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }
+      - name: Update on Windows
+        if: runner.os == 'Windows'
+        run: |
+          for v in $OLD $NEW; do curl -sSfL -o "app-$v.exe" "$BASE/node-desktop-v$v/Inaya-Node-$v-win-x64.exe"; done
+          install() { powershell -Command "Start-Process -Wait -FilePath '.\\app-$1.exe' -ArgumentList '/S'"; sleep 5; }
+          find_exe() { find "$(cygpath "$LOCALAPPDATA")/Programs" -name "Inaya Node.exe" | head -1; }
+          install $OLD; EXE="$(find_exe)"; echo "$EXE"
+          EXPECT=$OLD node .github/scripts/node-desktop-upgrade.cjs "$(cygpath -w "$EXE")" 1
+          sleep 5; install $NEW; EXE="$(find_exe)"
+          find "$(cygpath "$LOCALAPPDATA")/Programs" -name "Inaya Node.exe" | wc -l
+          EXPECT=$NEW node .github/scripts/node-desktop-upgrade.cjs "$(cygpath -w "$EXE")" 2
+      - name: Update on a Mac
+        if: runner.os == 'macOS'
+        run: |
+          install() { curl -sSfL -o app.dmg "$BASE/node-desktop-v$1/Inaya-Node-$1-mac-x64.dmg"; hdiutil attach -quiet -nobrowse -mountpoint /tmp/mnt app.dmg; rm -rf "$HOME/Applications/Inaya Node.app"; mkdir -p "$HOME/Applications"; cp -R "/tmp/mnt/Inaya Node.app" "$HOME/Applications/"; hdiutil detach -quiet /tmp/mnt; }
+          EXE="$HOME/Applications/Inaya Node.app/Contents/MacOS/Inaya Node"
+          install $OLD; EXPECT=$OLD node .github/scripts/node-desktop-upgrade.cjs "$EXE" 1
+          sleep 5; install $NEW; EXPECT=$NEW node .github/scripts/node-desktop-upgrade.cjs "$EXE" 2
