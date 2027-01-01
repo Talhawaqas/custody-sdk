@@ -114,8 +114,8 @@ async function refresh() {
     $("sRegSub").textContent = c.registered ? `${fmt(c.capacityGB, 0)} GB offered` : "Register below to start";
     $("sEarn").textContent = fmt(c.totalEarnedUsdt, 2);
     $("sBal").textContent = fmt(c.bnb, 4);
-    $("sTier").textContent = c.registered ? (["Entry", "Mid", "Enterprise"][c.tier] || `Tier ${c.tier}`) : "—";
-    $("sCap").textContent = c.registered ? `On-chain uptime ${(c.uptimeScore / 100).toFixed(1)}%` : "";
+    $("sTier").textContent = c.registered ? `${(c.uptimeScore / 100).toFixed(1)}%` : "—";
+    $("sCap").textContent = c.registered ? "recorded on the blockchain" : "";
   } else if (o.errors.chain) {
     $("sReg").textContent = "—"; $("sRegSub").textContent = o.errors.chain;
   }
