@@ -19,8 +19,8 @@ jobs:
         shell: bash
     env:
       BASE: https://github.com/Talhawaqas/custody-sdk/releases/download
-      OLD: 0.1.0
-      NEW: 0.2.0
+      OLD: 0.2.0
+      NEW: 0.2.1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
