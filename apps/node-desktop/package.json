@@ -1,7 +1,7 @@
 {
   "name": "inaya-node-desktop",
   "productName": "Inaya Node",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Inaya Network node operator app: register your node and keep it checking in, without the command line.",
   "private": true,
   "type": "module",
